@@ -350,11 +350,14 @@ function buildOcean(uniforms) {
     uniforms,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
       varying vec3 vWorld;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorld = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
+        #include <logdepthbuf_vertex>
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
@@ -363,6 +366,7 @@ function buildOcean(uniforms) {
       uniform sampler2D uDepthTex;
       uniform vec4 uDepthRect;
       varying vec3 vWorld;
+      #include <logdepthbuf_pars_fragment>
       ${GLSL_NOISE}
 
       // Sum of directional swells; returns the surface slope.
@@ -384,6 +388,7 @@ function buildOcean(uniforms) {
       }
 
       void main() {
+        #include <logdepthbuf_fragment>
         vec3 toCam = cameraPosition - vWorld;
         float dist = length(toCam);
         vec3 V = toCam / dist;
@@ -415,6 +420,7 @@ function buildOcean(uniforms) {
           // Shore break and foam over the reef
           float zone = 1.0 - smoothstep(0.0, 2.6, depth);
           float bands = smoothstep(0.55, 0.92, sin(depth * 3.4 - uTime * 1.5 + vnoise(vWorld.xz * 0.04) * 6.0) * 0.5 + 0.5);
+          bands = mix(bands, 0.3, smoothstep(0.6, 2.0, fwidth(depth * 3.4))); // average out bands thinner than a pixel
           float breakup = smoothstep(0.25, 0.75, vnoise(vWorld.xz * 0.09 + uTime * 0.05));
           float reef = smoothstep(0.62, 0.9, vnoise(vWorld.xz * 0.02 + vec2(uTime * 0.03, 0.0))) * (1.0 - smoothstep(3.0, 5.5, depth)) * smoothstep(1.5, 3.0, depth);
           float foam = clamp(zone * (0.3 + 0.7 * bands) * breakup + reef * 0.12, 0.0, 1.0);
@@ -460,7 +466,7 @@ function buildMarineSnow() {
 
 export async function initHero({ canvas, section }) {
   const isSmall = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSmall ? 1.5 : 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.55;
