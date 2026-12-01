@@ -21,6 +21,16 @@ if (hasWebGL) {
   }, 50);
 }
 
+// Header text: dark over the sky, light once underwater or past the hero
+const nav = document.querySelector('.nav');
+const updateNav = () => {
+  const overSky = hero.getBoundingClientRect().bottom > nav.offsetHeight && !hero.classList.contains('is-underwater');
+  nav.classList.toggle('nav-dark', overSky);
+};
+window.addEventListener('scroll', updateNav, { passive: true });
+new MutationObserver(updateNav).observe(hero, { attributes: true, attributeFilter: ['class'] });
+updateNav();
+
 // Fade each hero caption in as it reaches the middle of the screen
 const stepObserver = new IntersectionObserver((entries) => {
   entries.forEach((e) => e.target.classList.toggle('is-visible', e.isIntersecting));
