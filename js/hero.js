@@ -128,7 +128,7 @@ export function heightAt(x, z) {
     const d = demOutside(x, z);
     if (d < 1000) {
       const mh = demSample(x, z);
-      if (mh > 1.5) {
+      if (d === 0 || mh > 1.5) {
         const w = d === 0 ? 1 : 1 - smoothstep(0, 1000, d);
         h = THREE.MathUtils.lerp(h, d === 0 ? mh - 3 : mh, w);
       }
@@ -166,6 +166,17 @@ export function heightAt(x, z) {
   return h;
 }
 
+// Keep land out of a band around sea level so the shore never lies flat against the water
+// (which makes the two flicker). Land just above 0 is nudged up, seabed just below is nudged down.
+function seaGap(y) {
+  return y >= 0 ? y + 0.5 * (1 - smoothstep(0, 4, y)) : y - 0.8 * (1 - smoothstep(0, -6, y));
+}
+
+// What you actually see at (x, z): the real model inside its footprint, generated land elsewhere
+function surfaceHeight(x, z) {
+  return dem && demOutside(x, z) === 0 ? demSample(x, z) - 1 : heightAt(x, z);
+}
+
 // Grid on [-1, 1] warped so vertices are dense near the crater and sparse at the horizon
 const warp = (u, size, a) => size * u * (a + (1 - a) * u * u);
 
@@ -176,7 +187,7 @@ function buildTerrain(segments) {
   for (let i = 0; i < pos.count; i++) {
     const x = warp(pos.getX(i), 20000, 0.08);
     const z = warp(pos.getZ(i), 20000, 0.08);
-    pos.setXYZ(i, x, heightAt(x, z), z);
+    pos.setXYZ(i, x, seaGap(heightAt(x, z)), z);
   }
   geo.computeVertexNormals();
 
@@ -262,7 +273,7 @@ function buildCraterMesh(map, segments, anisotropy) {
   const cx = (dem.minX + dem.maxX) / 2, cz = (dem.minZ + dem.maxZ) / 2;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
-    pos.setXYZ(i, x, demSample(x, z) - 1, z); // sink 1 m so the model's flat sea sits under the water
+    pos.setXYZ(i, x, seaGap(demSample(x, z) - 1), z); // sink 1 m so the model's flat sea sits under the water
     uv.setXY(i, (x - dem.minX) / W, (dem.maxZ - z) / D);
     const edge = Math.min(x - dem.minX, dem.maxX - x, z - dem.minZ, dem.maxZ - z);
     colors.set([1, 1, 1, smoothstep(0, MODEL_FADE, edge)], i * 4);
@@ -335,7 +346,7 @@ function buildDepthTexture() {
     for (let i = 0; i < W; i++) {
       const x = DEPTH_RECT.x + ((i + 0.5) / W) * DEPTH_RECT.z;
       const z = DEPTH_RECT.y + ((j + 0.5) / H) * DEPTH_RECT.w;
-      const depth = -heightAt(x, z);
+      const depth = -surfaceHeight(x, z);
       data[(j * W + i) * 4] = Math.round(THREE.MathUtils.clamp((depth + 10) / 60, 0, 1) * 255);
     }
   }
@@ -345,6 +356,54 @@ function buildDepthTexture() {
   return tex;
 }
 
+// Rolling swells where the camera dives in. Shared by the vertex shader (height) and the
+// fragment shader (slope), so the shading matches the moving surface.
+const SWELL_CENTER = new THREE.Vector2(455, 2480);
+const GLSL_SWELL = /* glsl */ `
+  uniform float uSwell;
+  uniform vec2 uSwellCenter;
+  float swellMask(vec2 p) { return uSwell * (1.0 - smoothstep(170.0, 280.0, length(p - uSwellCenter))); }
+  // xyz: height, d/dx, d/dz
+  vec3 swell(vec2 p, float t) {
+    vec3 r = vec3(0.0);
+    vec2 dirs[3] = vec2[3](vec2(0.2, 1.0), vec2(-0.6, 0.8), vec2(0.7, 0.7));
+    float lens[3] = float[3](22.0, 13.0, 8.0);
+    float amps[3] = float[3](0.55, 0.3, 0.16);
+    for (int i = 0; i < 3; i++) {
+      vec2 d = normalize(dirs[i]);
+      float k = 6.2831 / lens[i];
+      float ph = dot(d, p) * k + t * sqrt(9.8 * k) + float(i) * 2.1;
+      r.x += amps[i] * sin(ph);
+      r.yz += amps[i] * k * cos(ph) * d;
+    }
+    return r * swellMask(p);
+  }`;
+
+// Ocean grid: 2.5 m cells around the dive, stretching out to the horizon beyond it
+function oceanAxis(center) {
+  const xs = [];
+  for (let v = -300; v <= 300; v += 2.5) xs.push(v);
+  let step = 2.5, v = 300;
+  while (v < 45000) { step *= 1.15; v += step; xs.push(v); xs.unshift(-v); }
+  return xs.map((x) => x + center);
+}
+function buildOceanGeometry() {
+  const xs = oceanAxis(SWELL_CENTER.x), zs = oceanAxis(SWELL_CENTER.y);
+  const nx = xs.length, nz = zs.length;
+  const pos = new Float32Array(nx * nz * 3);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) pos.set([xs[i], 0, zs[j]], (j * nx + i) * 3);
+  const index = [];
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    index.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(SWELL_CENTER.x, 0, SWELL_CENTER.y), 70000);
+  return geo;
+}
+
 function buildOcean(uniforms) {
   const mat = new THREE.ShaderMaterial({
     uniforms,
@@ -352,9 +411,12 @@ function buildOcean(uniforms) {
     vertexShader: /* glsl */ `
       #include <common>
       #include <logdepthbuf_pars_vertex>
+      uniform float uTime;
+      ${GLSL_SWELL}
       varying vec3 vWorld;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
+        if (uSwell > 0.0) wp.y += swell(wp.xz, uTime).x;
         vWorld = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
         #include <logdepthbuf_vertex>
@@ -368,6 +430,7 @@ function buildOcean(uniforms) {
       varying vec3 vWorld;
       #include <logdepthbuf_pars_fragment>
       ${GLSL_NOISE}
+      ${GLSL_SWELL}
 
       // Sum of directional swells; returns the surface slope.
       // fp is how many metres of water one pixel covers. Each swell fades out before it gets
@@ -400,6 +463,7 @@ function buildOcean(uniforms) {
         float fp = max(length(fwidth(vWorld.xz)), 1e-3);
         vec2 g = waveSlope(vWorld.xz, uTime, fp);
         float ripple = 1.0 - smoothstep(0.25, 0.7, fp);
+        if (uSwell > 0.0) g += swell(vWorld.xz, uTime).yz;
         g += (vec2(vnoise(vWorld.xz * 0.35 + uTime * 0.4), vnoise(vWorld.xz * 0.35 - uTime * 0.37 + 9.0)) - 0.5) * 0.25 * ripple;
         vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
 
@@ -442,9 +506,7 @@ function buildOcean(uniforms) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), mat);
-  mesh.rotation.x = -Math.PI / 2;
-  return mesh;
+  return new THREE.Mesh(buildOceanGeometry(), mat);
 }
 
 function buildMarineSnow() {
@@ -523,6 +585,8 @@ export async function initHero({ canvas, section }) {
     uFogDensity: { value: 0.000075 },
     uDepthTex: { value: buildDepthTexture() },
     uDepthRect: { value: DEPTH_RECT },
+    uSwell: { value: 0 },
+    uSwellCenter: { value: SWELL_CENTER },
   };
   scene.add(buildOcean(oceanUniforms));
   const snow = buildMarineSnow();
@@ -590,6 +654,8 @@ export async function initHero({ canvas, section }) {
     if (under) snow.rotation.y = t * 0.01;
 
     oceanUniforms.uTime.value = t;
+    // Swells build up as the camera swoops down to dive in
+    oceanUniforms.uSwell.value = smoothstep(0.62, 0.8, current);
     renderer.render(scene, camera);
 
   }
