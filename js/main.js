@@ -3,6 +3,7 @@ import { initStereoViewer } from './viewers/stereo.js';
 import { initCaveViewer } from './viewers/cave.js';
 import { createSwimThruScene } from './viewers/swimthru-scene.js';
 import { initRenovationViewer } from './viewers/renovation.js';
+import { initPiscesViewer } from './viewers/pisces.js';
 
 const hasWebGL = (() => {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
@@ -29,6 +30,7 @@ document.querySelectorAll('.step').forEach((s) => stepObserver.observe(s));
 // --- Project viewers ----------------------------------------------------
 const viewers = {
   renovation: initRenovationViewer,
+  pisces: initPiscesViewer,
   stereo: initStereoViewer,
   cave: initCaveViewer,
   swimthru: (el) => initStereoViewer(el, {
@@ -42,7 +44,7 @@ const viewers = {
   }),
 };
 document.querySelectorAll('.project:not([hidden]) .viewer').forEach((el) => {
-  if (!hasWebGL && el.dataset.viewer !== 'renovation') { el.classList.add('viewer-fallback'); return; }
+  if (!hasWebGL && !['renovation', 'pisces'].includes(el.dataset.viewer)) { el.classList.add('viewer-fallback'); return; }
   try { viewers[el.dataset.viewer]?.(el); } catch (err) {
     console.error(err);
     el.classList.add('viewer-fallback');

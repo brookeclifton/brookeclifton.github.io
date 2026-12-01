@@ -365,8 +365,10 @@ function buildOcean(uniforms) {
       varying vec3 vWorld;
       ${GLSL_NOISE}
 
-      // Sum of directional swells; returns the surface slope
-      vec2 waveSlope(vec2 p, float t, float detail) {
+      // Sum of directional swells; returns the surface slope.
+      // fp is how many metres of water one pixel covers. Each swell fades out before it gets
+      // smaller than a few pixels, so distant water doesn't shimmer as the camera moves.
+      vec2 waveSlope(vec2 p, float t, float fp) {
         vec2 g = vec2(0.0);
         const int N = 6;
         vec2 dirs[N] = vec2[N](vec2(0.45, -0.9), vec2(-0.7, -0.7), vec2(0.95, -0.3), vec2(-0.95, 0.3), vec2(0.3, 0.95), vec2(-0.6, 0.8));
@@ -374,7 +376,7 @@ function buildOcean(uniforms) {
         for (int i = 0; i < N; i++) {
           float k = 6.2831 / lens[i];
           float w = sqrt(9.8 * k);
-          float a = lens[i] * 0.011 * (i > 2 ? detail : 1.0);
+          float a = lens[i] * 0.011 * (1.0 - smoothstep(0.08, 0.25, fp / lens[i]));
           vec2 d = normalize(dirs[i]);
           g += a * k * cos(dot(d, p) * k + t * w + float(i) * 1.7) * d;
         }
@@ -390,9 +392,10 @@ function buildOcean(uniforms) {
         float depth = 50.0;
         if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) depth = texture2D(uDepthTex, uv).r * 60.0 - 10.0;
 
-        float detail = 1.0 - smoothstep(80.0, 1200.0, dist);
-        vec2 g = waveSlope(vWorld.xz, uTime, detail) * mix(0.15, 1.0, detail);
-        g += (vec2(vnoise(vWorld.xz * 0.35 + uTime * 0.4), vnoise(vWorld.xz * 0.35 - uTime * 0.37 + 9.0)) - 0.5) * 0.25 * detail;
+        float fp = max(length(fwidth(vWorld.xz)), 1e-3);
+        vec2 g = waveSlope(vWorld.xz, uTime, fp);
+        float ripple = 1.0 - smoothstep(0.25, 0.7, fp);
+        g += (vec2(vnoise(vWorld.xz * 0.35 + uTime * 0.4), vnoise(vWorld.xz * 0.35 - uTime * 0.37 + 9.0)) - 0.5) * 0.25 * ripple;
         vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
 
         vec3 col;

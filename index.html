@@ -43,8 +43,7 @@
           <h1>Brooke<br><em>Clifton</em></h1>
           <p class="lede">
             University of Hawaiʻi at Mānoa<br>
-            <span>Bachelor's of Science in Information and Computer Science · Creative Computational Media</span><br>
-            <span>Certificate of Data Science</span>
+            <span>Bachelor's of Science in Information and Computer Science · Creative Computational Media</span>
           </p>
           <span class="scroll-cue">Scroll to fly in</span>
         </div>
@@ -91,16 +90,42 @@
 
       <!--
         PROJECT TEMPLATE
-        data-viewer   "swimthru", "stereo" or "cave": which interactive viewer to embed
+        data-viewer   "pisces", "swimthru", "renovation", "stereo" or "cave": which interactive viewer to embed
         data-model    optional .glb to show instead of the placeholder scene (stereo viewer)
         data-unity    optional path to a Unity WebGL build's index.html (adds "Play in browser")
         data-video    optional trailer .mp4 (adds "Watch trailer")
       -->
-      <article class="project" id="swimthru" data-unity="" data-video="">
-        <div class="viewer" data-viewer="swimthru"></div>
+      <article class="project" id="pisces" data-no-actions>
+        <div class="viewer" data-viewer="pisces"></div>
         <div class="project-info">
           <p class="project-num">01</p>
-          <h3>SwimThru <em>(stereoscopic reef)</em></h3>
+          <h3>Pisces V <em>(museum exhibit)</em></h3>
+          <ul class="chips">
+            <li>Dual-projection 3D screen</li>
+            <li>Bishop Museum</li>
+            <li>Unity 6</li>
+          </ul>
+          <p>An interactive exhibit for the dual-projection 3D screen at Bishop Museum, built in partnership with Terrence Kerby to bring submersible discoveries to life. Visitors start on the deck of the USS Ward at dawn on December 7, 1941, as it fires on a Japanese midget submarine. Then they dive in the Pisces V in 2002 to find the shell hole that settled a 60-year debate.</p>
+          <ul class="highlights">
+            <li>Two-act story: the 1941 surface battle on a running clock, then the 2002 dive, 400 m down</li>
+            <li>Pilot from inside the crew sphere with a steerable floodlight, marine snow, and the Pisces IV working nearby</li>
+            <li>Find the evidence yourself: hold the beam on the shell hole in the conning tower to lock it in</li>
+            <li>Wreck, site, and submersibles modeled in Blender at real scale from dive reference photos</li>
+          </ul>
+          <dl class="meta">
+            <div><dt>Partner</dt><dd>Terrence Kerby</dd></div>
+            <div><dt>Built with</dt><dd>Unity 6 · C# · Blender</dd></div>
+            <div><dt>Year</dt><dd>2026</dd></div>
+          </dl>
+          <div class="actions"></div>
+        </div>
+      </article>
+
+      <article class="project project-flip" id="swimthru" data-unity="" data-video="">
+        <div class="viewer" data-viewer="swimthru"></div>
+        <div class="project-info">
+          <p class="project-num">02</p>
+          <h3>Hawaiian Sea Species Game <em>(stereoscopic reef)</em></h3>
           <ul class="chips">
             <li>Stereoscopic LED wall</li>
             <li>Unity 6 · URP</li>
@@ -178,10 +203,10 @@
         </div>
       </article>
 
-      <article class="project project-flip" id="renovation" data-no-actions>
+      <article class="project" id="renovation" data-no-actions>
         <div class="viewer" data-viewer="renovation"></div>
         <div class="project-info">
-          <p class="project-num">02</p>
+          <p class="project-num">03</p>
           <h3>Renovation Walkthrough <em>(VR)</em></h3>
           <ul class="chips">
             <li>Meta Quest</li>

@@ -279,6 +279,26 @@ a { color: inherit; }
 .gallery-options .segmented button { min-width: 38px; }
 .gallery-options.is-disabled { opacity: 0; visibility: hidden; }
 
+/* Pisces V story: captioned frames that play like a slideshow */
+.story-viewer { background: #020a10; }
+.story-viewer .gallery-stage { cursor: pointer; }
+.story-viewer .gallery-stage img { transition-duration: 0.8s; }
+.story-viewer .gallery-stage::after { background: linear-gradient(rgba(2, 8, 12, 0.6), transparent 28%, transparent 55%, rgba(2, 8, 12, 0.7)); }
+.story-label { position: absolute; top: 18px; left: 20px; right: 20px; z-index: 1; pointer-events: none; }
+.story-place { margin: 0 0 4px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--aqua); }
+.story-caption { margin: 0; max-width: 34ch; font-size: 15px; line-height: 1.4; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.story-ui { flex-direction: row; justify-content: space-between; align-items: flex-end; }
+.story-nav { align-items: center; }
+.story-nav button { font-size: 18px; line-height: 1; padding: 5px 12px; }
+.story-count { font-family: var(--mono); font-size: 11px; color: var(--ink-dim); padding: 0 4px; }
+.story-progress { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--aqua); transform-origin: left; transform: scaleX(0); opacity: 0.7; z-index: 1; }
+.story-progress.is-running { animation: story-progress linear forwards; }
+@keyframes story-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (max-width: 560px) {
+  .story-ui { flex-direction: column; align-items: flex-start; }
+  .story-caption { font-size: 13px; }
+}
+
 /* SwimThru-style info card */
 .species-card {
   position: absolute;
